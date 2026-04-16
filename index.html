@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>El Humo de la Juventud: Crónicas de una Vida</title>
+    <style>
+        :root {
+            --bg: #0d0d0d;
+            --card: #1a1a1a;
+            --text: #e0e0e0;
+            --accent: #ff4757;
+            --health: #2ed573;
+            --anxiety: #ffa502;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        #game-container {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            gap: 20px;
+            width: 100%;
+            max-width: 900px;
+            padding: 20px;
+        }
+
+        /* Panel del Personaje */
+        #char-panel {
+            background: var(--card);
+            border: 2px solid #333;
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #avatar {
+            font-size: 80px;
+            margin: 20px 0;
+            filter: drop-shadow(0 0 10px rgba(255,255,255,0.1));
+            transition: all 1s;
+        }
+
+        .stat-bar {
+            width: 100%;
+            background: #333;
+            height: 10px;
+            border-radius: 5px;
+            margin: 5px 0 15px 0;
+            overflow: hidden;
+        }
+
+        .fill { height: 100%; transition: width 0.5s; }
+
+        /* Panel de Historia */
+        #story-panel {
+            background: var(--card);
+            border-radius: 15px;
+            padding: 40px;
+            position: relative;
+            box-shadow: 10px 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .age-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: var(--accent);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        .choices {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin-top: 30px;
+        }
+
+        button {
+            background: #222;
+            color: white;
+            border: 1px solid #444;
+            padding: 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: left;
+            transition: 0.3s;
+        }
+
+        button:hover:not(:disabled) {
+            background: #333;
+            border-color: var(--accent);
+            padding-left: 20px;
+        }
+
+        button:disabled { opacity: 0.2; cursor: not-allowed; }
+
+        .event-pop {
+            color: var(--anxiety);
+            font-style: italic;
+            border-left: 3px solid var(--accent);
+            padding-left: 10px;
+            margin: 20px 0;
+        }
+
+        .life-status { font-size: 0.8em; color: #888; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="char-panel">
+        <div id="avatar">🧒</div>
+        <div style="width:100%">
+            <label>Salud</label>
+            <div class="stat-bar"><div id="h-bar" class="fill" style="background: var(--health); width: 100%"></div></div>
+            <label>Paz Mental</label>
+            <div class="stat-bar"><div id="a-bar" class="fill" style="background: var(--anxiety); width: 100%"></div></div>
+            <label>Dinero</label>
+            <div id="d-val" style="font-weight: bold; color: #ffd700;">$200</div>
+        </div>
+        <div class="life-status" id="social-status">Solo y curioso</div>
+    </div>
+
+    <div id="story-panel">
+        <div class="age-badge" id="age-val">15 años</div>
+        <h2 id="scene-title">El Comienzo</h2>
+        <p id="scene-desc">Tus amigos te ofrecen un cigarro tras clase. Todos lo hacen. Si no fumas, te sientes fuera del grupo.</p>
+        
+        <div id="event-area" class="event-pop"></div>
+
+        <div id="choices-area" class="choices"></div>
+    </div>
+</div>
+
+<script>
+    let p = {
+        age: 15,
+        health: 100,
+        peace: 80, // Inverso a la ansiedad
+        money: 200,
+        addiction: 0,
+        isSmoking: false,
+        partner: false,
+        friends: true
+    };
+
+    const scenes = [
+        {
+            age: 18,
+            title: "La Selectividad",
+            desc: "El estrés es insoportable. No duermes. Tus amigos fuman para estudiar toda la noche.",
+            event: "Si fumas ahora, tu rendimiento subirá, pero tu pulmón lo notará."
+        },
+        {
+            age: 22,
+            title: "Ruptura Amorosa",
+            desc: "Tu pareja te ha dejado por mensaje. Sientes un vacío en el pecho que nada llena.",
+            event: "El tabaco es el único que está ahí para ti esta noche."
+        },
+        {
+            age: 30,
+            title: "Fallecimiento en la familia",
+            desc: "Tu padre ha muerto de un infarto. El hospital huele a antiséptico y muerte.",
+            event: "Sales a la salida de emergencias. Necesitas aire... o humo."
+        },
+        {
+            age: 40,
+            title: "Crisis de Mediana Edad",
+            desc: "Te miras al espejo. Tu piel está cetrina. Tus amigos ya no salen porque tienen familias.",
+            event: "El médico te ha dado un aviso serio sobre tu capacidad pulmonar."
+        }
+    ];
+
+    function updateAvatar() {
+        const av = document.getElementById('avatar');
+        // Evolución de edad
+        if (p.age < 20) av.innerText = "🧒";
+        else if (p.age < 35) av.innerText = "👨";
+        else if (p.age < 55) av.innerText = "🧔";
+        else av.innerText = "👴";
+
+        // Evolución de salud
+        if (p.health < 40) av.style.filter = "grayscale(1) contrast(0.8)";
+        else if (p.health < 70) av.style.filter = "sepia(0.5)";
+        else av.style.filter = "none";
+    }
+
+    function updateStats() {
+        document.getElementById('h-bar').style.width = p.health + "%";
+        document.getElementById('a-bar').style.width = p.peace + "%";
+        document.getElementById('d-val').innerText = "$" + Math.floor(p.money);
+        document.getElementById('age-val').innerText = p.age + " años";
+        updateAvatar();
+
+        if (p.health <= 0) die("Tus pulmones se rindieron. Moriste en una cama de hospital, solo.");
+        if (p.money <= 0) die("Lo perdiste todo. Vives de la caridad, pidiendo tabaco en las esquinas.");
+    }
+
+    function render() {
+        updateStats();
+        const choicesArea = document.getElementById('choices-area');
+        choicesArea.innerHTML = "";
+
+        // Opciones Genéricas según estado
+        addOption("Ignorar el tabaco y aguantar", () => {
+            p.age += 3;
+            p.peace -= 20; // Aguantar a pelo quita paz mental
+            p.health += 5;
+            p.money += 50;
+            p.isSmoking = false;
+            p.addiction = Math.max(0, p.addiction - 10);
+            checkStory();
+        });
+
+        if (p.peace < 50 || p.addiction > 20) {
+            addOption("Fumar para calmar la ansiedad (-$40, -10 Salud)", () => {
+                p.age += 3;
+                p.peace = Math.min(100, p.peace + 40);
+                p.health -= 15;
+                p.money -= 40;
+                p.addiction += 15;
+                p.isSmoking = true;
+                checkStory();
+            }, p.money < 40);
+        }
+
+        addOption("Gastar en terapia o hobbies (-$100, +Paz)", () => {
+            p.age += 3;
+            p.peace = Math.min(100, p.peace + 30);
+            p.money -= 100;
+            checkStory();
+        }, p.money < 100);
+    }
+
+    function addOption(text, action, disabled = false) {
+        const btn = document.createElement('button');
+        btn.innerText = text;
+        btn.disabled = disabled;
+        btn.onclick = action;
+        document.getElementById('choices-area').appendChild(btn);
+    }
+
+    function checkStory() {
+        const scene = scenes.find(s => s.age <= p.age && s.age > p.age - 4);
+        if (scene) {
+            document.getElementById('scene-title').innerText = scene.title;
+            document.getElementById('scene-desc').innerText = scene.desc;
+            document.getElementById('event-area').innerText = scene.event;
+        } else {
+            document.getElementById('scene-title').innerText = "El paso del tiempo";
+            document.getElementById('scene-desc').innerText = "La vida sigue. Cada decisión pesa más que la anterior.";
+            document.getElementById('event-area').innerText = "";
+        }
+        
+        if (p.age > 70) die("Has llegado a la vejez. Miras atrás... ¿Valió la pena cada cigarrillo?");
+        render();
+    }
+
+    function die(msg) {
+        document.getElementById('scene-title').innerText = "FINAL";
+        document.getElementById('scene-desc').innerText = msg;
+        document.getElementById('choices-area').innerHTML = "<button onclick='location.reload()'>Reiniciar Vida</button>";
+    }
+
+    render();
+</script>
+</body>
+</html>
